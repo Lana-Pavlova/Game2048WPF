@@ -1,12 +1,179 @@
 ﻿<Window x:Class="Game2048WPF.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:Game2048WPF"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
-        
+        Title="2048" Height="650" Width="550"
+        WindowStartupLocation="CenterScreen"
+        Background="#FAF8EF"
+        KeyDown="Window_KeyDown"
+        Focusable="True"
+        Loaded="Window_Loaded" Icon="/goose.ico">
+
+    <Window.Resources>
+        <!-- Конвертеры -->
+        <local:TileColorConverter x:Key="TileColorConverter"/>
+        <local:TileValueConverter x:Key="TileValueConverter"/>
+
+        <!-- Стиль для плитки (без анимации) -->
+        <Style x:Key="TileStyle" TargetType="Border">
+            <Setter Property="Width" Value="80"/>
+            <Setter Property="Height" Value="80"/>
+            <Setter Property="Margin" Value="6"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{Binding Value, Converter={StaticResource TileColorConverter}}"/>
+        </Style>
+
+        <!-- Стиль для кнопок (без анимации) -->
+        <Style TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Background" Value="#8F7A66"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="20,12"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+
+        <!-- Убирание рамки фокуса -->
+        <Style TargetType="{x:Type Border}">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+        <Style TargetType="{x:Type ItemsControl}">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Заголовок -->
+        <TextBlock Text="2048" 
+                   FontSize="52" 
+                   FontWeight="Bold"
+                   Foreground="#776E65"
+                   HorizontalAlignment="Center"
+                   Grid.Row="0"/>
+
+        <!-- Панель управления -->
+        <Grid Grid.Row="1" Margin="0,10,0,15">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Выбор режима игры -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <RadioButton x:Name="rbSinglePlayer" Content="Один игрок" 
+                             IsChecked="True" GroupName="GameMode"
+                             Margin="0,0,15,0" Foreground="#776E65"
+                             FontWeight="Bold" Checked="GameMode_Changed"
+                             Focusable="False"/>
+                <RadioButton x:Name="rbTwoPlayer" Content="Два игрока" 
+                             GroupName="GameMode" Foreground="#776E65"
+                             FontWeight="Bold" Checked="GameMode_Changed"
+                             Focusable="False"/>
+            </StackPanel>
+
+            <!-- Выбор сложности -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Сложность:" Foreground="#776E65" 
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="cmbDifficulty" Width="100" 
+                          SelectionChanged="Difficulty_Changed"
+                          Focusable="False">
+                    <ComboBoxItem Content="Лёгкая" Tag="Easy"/>
+                    <ComboBoxItem Content="Средняя" Tag="Medium" IsSelected="True"/>
+                    <ComboBoxItem Content="Сложная" Tag="Hard"/>
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+
+        <!-- Информация о счёте -->
+        <Grid Grid.Row="2" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Счёт игрока 1 -->
+            <Border Background="#BBADA0" 
+                    CornerRadius="10" 
+                    Padding="20,8"
+                    Grid.Column="0"
+                    HorizontalAlignment="Left"
+                    Width="140">
+                <StackPanel>
+                    <TextBlock Text="СЧЁТ" 
+                               Foreground="White" FontSize="12"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="lblPlayer1Score" Text="0" 
+                               Foreground="White" FontSize="28" FontWeight="Bold"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Кнопка новой игры -->
+            <Button x:Name="btnNewGame" Content="НОВАЯ ИГРА"
+                    Grid.Column="1" Click="NewGame_Click"/>
+
+            <!-- Счёт игрока 2 -->
+            <Border x:Name="borderPlayer2" Background="#BBADA0" 
+                    CornerRadius="10" Padding="20,8"
+                    Grid.Column="2"
+                    HorizontalAlignment="Right"
+                    Width="140"
+                    Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="СЧЁТ ИГРОКА 2" 
+                               Foreground="White" FontSize="12"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="lblPlayer2Score" Text="0" 
+                               Foreground="White" FontSize="28" FontWeight="Bold"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Индикатор текущего игрока -->
+            <TextBlock x:Name="lblCurrentPlayer" 
+                       Grid.Column="1" Grid.Row="1"
+                       Text="Ход: Игрок 1"
+                       HorizontalAlignment="Center"
+                       Foreground="#776E65"
+                       FontWeight="Bold"
+                       Margin="0,50,0,0"
+                       Visibility="Collapsed"/>
+            
+        </Grid>
+
+        <!-- Игровое поле -->
+        <ItemsControl x:Name="gameBoard" Grid.Row="3" 
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Top"
+                      Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="4" Columns="4" Width="368" Height="368"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Style="{StaticResource TileStyle}">
+                        <TextBlock Text="{Binding Value, Converter={StaticResource TileValueConverter}}"
+                                   FontSize="28" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{Binding TextColor}"/>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
     </Grid>
 </Window>
